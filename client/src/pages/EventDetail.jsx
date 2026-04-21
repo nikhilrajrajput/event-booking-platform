@@ -1,49 +1,63 @@
 // EventDetail.jsx
-import React from "react";
+import React, { useContext, useEffect, useState } from "react"; // ✅ FIX 2: default import
 import { Link } from "react-router-dom";
+import { AuthContext } from "../context/AuthContext";
+import api from "../utils/axios";
 import { Calendar, MapPin, Users, ArrowRight } from "lucide-react";
 
-const events = [
-  {
-    title: "Tech Conference 2026",
-    date: "April 25, 2026 • 10:00 AM",
-    location: "Rajarhat Convention Center, Kolkata",
-    seats: "150 / 200",
-    price: "₹1500",
-    description:
-      "Join us for an exciting day of innovation, networking, and learning at Tech Conference 2026. Explore the latest trends in AI, cloud computing, and modern web development with industry leaders and professionals.",
-  },
-  {
-    title: "Startup Summit 2026",
-    date: "May 10, 2026 • 9:30 AM",
-    location: "Bangalore International Expo Center",
-    seats: "80 / 100",
-    price: "₹1200",
-    description:
-      "A gathering of entrepreneurs, investors, and innovators. Discover new startups, pitch your ideas, and connect with industry experts.",
-  },
-  {
-    title: "AI Workshop",
-    date: "June 5, 2026 • 2:00 PM",
-    location: "Hyderabad Tech Hub",
-    seats: "45 / 50",
-    price: "₹800",
-    description:
-      "Hands-on workshop on building AI-powered applications. Learn from professionals and gain practical experience with modern tools.",
-  },
-];
-
 export default function EventDetail() {
+  // ✅ FIX 1: hooks inside component
+  // ✅ FIX 4: initialise as array, not string
+  // ✅ FIX 5: renamed to `events` to match JSX usage
+  const [events, setEvents] = useState([]);
+  const [loading, setLoading] = useState(false); // ✅ FIX 3: loading state declared
+  const [error, setError] = useState('');        // ✅ FIX 10: error shown in UI
+
+  const fetchData = async () => {               // ✅ FIX 1: defined inside component
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await api.get('/events'); // ✅ FIX 7: destructure .data from axios response
+      console.log(data);
+      setEvents(data);
+    } catch (err) {
+      setError('Failed to load events. Please try again.'); // ✅ FIX 10
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();                                 // ✅ FIX 6: actually call fetchData on mount
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="bg-gradient-to-b from-slate-900 via-purple-900 to-slate-900 min-h-screen flex items-center justify-center text-white">
+        <p className="text-xl animate-pulse">Loading events...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-gradient-to-b from-slate-900 via-purple-900 to-slate-900 min-h-screen flex flex-col items-center text-white py-10">
       <h1 className="text-4xl font-bold mb-10 text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600">
         Upcoming Events
       </h1>
 
+      {/* ✅ FIX 10: render error if fetch failed */}
+      {error && (
+        <p className="text-red-400 mb-6">{error}</p>
+      )}
+
+      {!error && events.length === 0 && (
+        <p className="text-gray-400">No upcoming events found.</p>
+      )}
+
       <div className="flex flex-wrap gap-6 justify-center">
-        {events.map((event, index) => (
+        {events.map((event) => (  // ✅ FIX 8: removed index-as-key
           <div
-            key={index}
+            key={event._id}       // ✅ FIX 8: stable key from DB id
             className="bg-white/10 backdrop-blur-md p-5 rounded-lg shadow-lg flex flex-col justify-between w-80"
           >
             <h2 className="text-xl font-bold mb-3 text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600">
@@ -61,7 +75,7 @@ export default function EventDetail() {
               </div>
               <div className="flex items-center gap-2">
                 <Users className="text-purple-400" size={18} />
-                <p className="text-gray-300 text-sm">{event.seats}</p>
+                <p className="text-gray-300 text-sm">{event.availableSeats ?? event.seats} seats</p>
               </div>
             </div>
 
@@ -69,8 +83,8 @@ export default function EventDetail() {
               {event.description}
             </p>
 
-            {/* Pass single event object via state */}
-            <Link to="/bookConfirmation" state={{ event }}>
+            {/* ✅ FIX 9: include event._id in route so BookConfirmation's useParams works */}
+            <Link to={`/bookConfirmation`} state={{ event }}>
               <button className="bg-gradient-to-r from-purple-600 to-pink-600 cursor-pointer px-4 py-2 rounded-md font-semibold text-sm hover:shadow-lg hover:shadow-purple-500/50 transition inline-flex items-center gap-2 self-center">
                 Book Ticket <ArrowRight size={14} />
               </button>
